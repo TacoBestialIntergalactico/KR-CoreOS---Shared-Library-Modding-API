@@ -53,8 +53,9 @@ The pain points:
 
 - **You have to know every exact container name.** There are *hundreds*, spread across
   the game files, and a typo fails silently.
-- **Weights aren't percentages** — they're relative to each container's `rolls`, so
-  "how common is this, really?" is not obvious.
+- **Weights aren't percentages** — each roll spawns the item with `weight × 100 × loot
+  setting` out of 10,000, and every container rolls a different number of times, so
+  "how common is this, really?" is not obvious (a weight of `0.30` is well under 1% per container).
 - **Two mods editing the same list can stomp on each other**, and load order matters.
 - **Container names differ between B41 and B42**, so supporting both means two code paths.
 
@@ -73,7 +74,7 @@ KRCore.dist.add("Base.MyItem", {
 |---|---|---|
 | Add to 23 containers | 46 `table.insert` lines | 1 line |
 | Targeting | exact container names | contextual groups (`MEDICAL`, `POWER`, …) |
-| Value meaning | raw weight vs. `rolls` | `prob` ≈ a percentage (`0.30` ≈ 30%) |
+| Value meaning | raw weight vs. `rolls` | `prob` = chance per container (`0.30` = 30%) |
 | Two mods, same table | can conflict / overwrite | queued + merged, **deduped**, no conflicts |
 | B41 + B42 | two code paths | **same call**, CoreOS resolves the names |
 | Missing container | silent failure | skipped safely (cross-build names) |
@@ -141,8 +142,11 @@ Register an item into the world loot tables.
   - a **combo** from `KRCore.COMBO` — either a coarse roll-up (`MEDICAL`, `ELECTRONIC`, `BOOKS`, `GROCERY`, …) or a concept (`POWER`, `WAREHOUSE`, `FOOD`, `WARZONE`, …); a combo expands to the union of several groups and may reference other combos;
   - the special key `custom = { {name="Container", prob=0.2}, ... }` to target raw containers.
 
-`prob` is inserted as the item's spawn weight; in practice `~0.30` behaves like roughly
-a 30% chance per container in that group.
+`prob` is the chance that **one container** of that group holds the item, with the default
+loot settings: `0.30` = 30%. CoreOS turns it into the game's spawn weight for each container,
+using that container's `rolls` (Build 42). Servers with more or less loot scale it like any
+vanilla item, zones with many zombies add the game's usual bonus on top, and values of 1 or
+more are capped at 99%.
 
 ### `KRCore.dist.addVehicle(vehicleID, zones)`
 Register a vehicle into `VehicleZoneDistribution` — the vehicle counterpart of `dist.add`.

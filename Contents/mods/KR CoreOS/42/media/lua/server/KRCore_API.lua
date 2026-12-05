@@ -1,5 +1,5 @@
 -- ==========================================================================
--- KR CoreOS - Core API v1.2.3 B42.20.0 (Server)
+-- KR CoreOS - Core API v1.3.1 B42.22.2 (Server)
 -- Copyright (C) 2026 D4RK-C0MP4N1. Licensed under the MIT License (see LICENSE).
 -- ==========================================================================
 --
@@ -44,7 +44,10 @@ end
 
     Parameters:
       item   (string) -- Full item name: "Base.MyItem"
-      groups (table)  -- Map of group_name -> probability (number)
+      groups (table)  -- Map of group_name -> probability (number): the chance
+                         that ONE container of that group holds the item, with
+                         the default loot settings. 0.30 = 30%. KRCore turns it
+                         into the game's spawn weight for each container.
                          Predefined groups: KRCore.LOC (KRCore_Locations.lua)
                          Combined groups:   KRCore.COMBO (POWER, TACTICAL,
                                             COLD_STORAGE, COOKING) — expand to

@@ -1,5 +1,5 @@
 -- ==========================================================================
--- KR CoreOS - Server v1.2.3 B42.20.0 (Server)
+-- KR CoreOS - Server v1.3.1 B42.22.2 (Server)
 -- Copyright (C) 2026 D4RK-C0MP4N1. Licensed under the MIT License (see LICENSE).
 -- ==========================================================================
 --
@@ -43,6 +43,26 @@ local function resolveGroupLocations(groupName, seenGroups)
     return merged
 end
 
+-- ==================== PROBABILITY -> GAME WEIGHT ====================
+-- The game does not read a probability: each container rolls 'rolls' times and
+-- every roll spawns an item with weight * 100 * lootSetting / 10000
+-- (ItemPickerJava.getActualSpawnChance). KRCore probabilities are per container
+-- (0.30 = 30% that one container holds the item), so each one becomes the weight
+-- that gives exactly that chance in that container with the default B42 loot
+-- setting (0.6 in every category). Servers with more or less loot scale it like
+-- any vanilla item, and crowded zones add their usual bonus on top.
+local DEFAULT_LOOT = 0.6
+local MAX_CHANCE   = 0.99   -- 1.0 or more means "always": capped so it doesn't stack copies
+
+function KRCore.weightFor(prob, rolls)
+    local p = tonumber(prob) or 0
+    if p <= 0 then return 0 end
+    if p > MAX_CHANCE then p = MAX_CHANCE end
+    local r = math.max(1, tonumber(rolls) or 1)
+    local perRoll = 1 - (1 - p) ^ (1 / r)
+    return perRoll * 10000 / (100 * DEFAULT_LOOT)
+end
+
 local function processDistributions()
     require "Items/ProceduralDistributions"
 
@@ -58,6 +78,14 @@ local function processDistributions()
         local usedContainers = {}
 
         local function insertItem(locName, prob, warnIfMissing)
+            if KRCore.krLootChance then
+                local kr = KRCore.krLootChance(item, prob)
+                if kr == 0 and prob ~= 0 then   -- a dropped KR tier
+                    skipped = skipped + 1
+                    return
+                end
+                prob = kr
+            end
             if usedContainers[locName] then
                 skipped = skipped + 1
                 return
@@ -66,7 +94,7 @@ local function processDistributions()
             if list and list.items then
                 usedContainers[locName] = true
                 table.insert(list.items, item)
-                table.insert(list.items, prob)
+                table.insert(list.items, KRCore.weightFor(prob, list.rolls))
                 added = added + 1
             else
                 -- Non-existent group locations are skipped silently: groups
@@ -257,7 +285,7 @@ end
 --   OnInitWorld is the first safe moment to modify it.
 
 local function onPostDistributionMerge()
-    print(TAG .. "Starting KR CoreOS v1.2.3...")
+    print(TAG .. "Starting KR CoreOS v1.3.1...")
     processContentQueue()
     processDistributions()
     KRCore._initialized = true

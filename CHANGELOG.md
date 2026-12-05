@@ -3,6 +3,48 @@
 All notable changes to **KR CoreOS** are documented here.
 This project targets Project Zomboid **Build 41** and **Build 42**.
 
+## [1.3.1] — Temporary loot override for the KR mods
+
+Since 1.3.0 the KR mods (SolarOS, Fuel, Lights, FriOS, FriOS Bags, FriOS Ice, TakOS and
+TakOS Ruck) spawned far too often: each item had its chance in a hundred or more container
+types, and many of their items share the same containers. Until each of those mods ships its
+own loot settings, CoreOS sets their chances.
+
+### Changed
+- **KR items spawn at fixed chances per container.** Each item keeps the places its mod
+  gives it: **4%** in its main places, **2%** in the secondary ones and **1.5%** in the least
+  likely ones. Late-game items: **3%**, **1.5%** and **1%**.
+- Items from any other mod that uses CoreOS are not affected.
+- Loot already generated in a save does not change; containers not yet filled use the new
+  chances.
+- Build 42 only.
+
+## [1.3.0] — Probabilities are real percentages
+
+`prob` in `KRCore.dist.add` now means what the documentation always said: the chance that
+one container of that group holds the item. `0.30` = 30%.
+
+### Fixed
+- **Item probabilities were raw game weights, not percentages.** CoreOS inserted `prob`
+  straight into `ProceduralDistributions`, where the game reads it as a weight per roll
+  (`weight × 100 × lootSetting` out of 10,000). With the default loot settings, `0.30`
+  meant about **0.7%** per container instead of 30%, so items from every mod using CoreOS
+  were around 40 times rarer than intended.
+
+### Changed
+- **`prob` is converted into the game's weight for each container**, using that container's
+  `rolls` and the default B42 loot setting (0.6). The chance per container is the same in
+  every container of the group, whatever its rolls.
+- Server loot settings and the zombie-density bonus still apply on top, like any vanilla item.
+- `prob` of 1 or more is capped at 99%.
+- New public helper `KRCore.weightFor(prob, rolls)`.
+- Build 42 only: the Build 41 version is unchanged.
+
+**For mod authors:** your existing calls need no edits, but every item will spawn far more
+often than before (now as often as your numbers say). Review your values: a group with many
+containers, such as `INDUSTRIAL`, at `0.30` puts the item in about one of every three of
+those shelves.
+
 ## [1.2.3] — Vehicle zone groups
 
 Brings the vehicle side up to par with items: **semantic groups, combos, `custom`

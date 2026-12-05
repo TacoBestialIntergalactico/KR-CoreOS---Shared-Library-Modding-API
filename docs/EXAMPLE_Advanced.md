@@ -170,12 +170,30 @@ folder plus alphabetical file names load `KRCore_API` → `KRCore_Locations` →
 `KRCore_LocationsVehicles` → `KRCore_Server`, so the API and the group tables (item
 `KRCore.LOC`/`COMBO` and vehicle `KRCore.VZONE`/`VCOMBO`) exist before the processor runs.
 
-## Weight semantics
+## Probability semantics
 
-Insertion is literally `table.insert(list.items, item)` followed by
-`table.insert(list.items, prob)`, so `prob` becomes the item's weight **relative to
-that container's `rolls`**. Treat it as an approximate percentage (`0.30` ≈ 30%), not
-an exact probability.
+`prob` is the chance that **one container** holds the item: `0.30` = 30%.
+
+The game doesn't read a probability. Each container rolls `rolls` times, and every roll
+spawns an item with `weight × 100 × lootSetting` out of 10,000
+(`ItemPickerJava.getActualSpawnChance`). So CoreOS converts `prob` into the weight that
+gives exactly that chance in each container (Build 42):
+
+```
+perRoll = 1 - (1 - prob) ^ (1 / rolls)
+weight  = perRoll × 10000 / (100 × 0.6)     -- 0.6 = default B42 loot setting
+```
+
+- A container with more rolls gets a lower weight, so the chance per container is the
+  same everywhere in the group.
+- The server's loot settings scale it like any vanilla item (`0.6` is the default for
+  every loot category in B42).
+- Zones with many zombies add the game's usual bonus on top: up to about 0.8% per roll.
+- `prob` of 1 or more is capped at 99% (handy for a `DEV_MODE`).
+- `KRCore.weightFor(prob, rolls)` is public if you need the same number.
+
+Before 1.3.0, `prob` was inserted as the raw weight, so `0.30` gave well under 1% per
+container.
 
 ## De-duplication
 
